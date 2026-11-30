@@ -4,6 +4,7 @@ export { RETRY_POLICY, DEFAULT_RETRY_POLICY } from '@/utils/retryUtils';
 export type { RetryPolicy } from '@/utils/retryUtils';
 
 // Application constants for ChenPilot client
+import { CLIENT_VERSION } from '@/config/version';
 
 // API Configuration
 export const API_CONFIG = {
@@ -25,7 +26,7 @@ export const RETRY_CONFIG = {
 // Application Information
 export const APP_CONFIG = {
   NAME: 'ChenPilot',
-  VERSION: '1.0.0',
+  VERSION: CLIENT_VERSION,
   DESCRIPTION: 'AI Co-Pilot for Cross-Chain DeFi and Payments',
   AUTHOR: 'ChenPilot Team',
 } as const;
