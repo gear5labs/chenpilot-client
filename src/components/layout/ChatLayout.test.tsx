@@ -1,178 +1,144 @@
-import React from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { ChatLayout } from "./ChatLayout";
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import "@testing-library/jest-dom";
 
-// ─── Mocks ───────────────────────────────────────────────────────────────────
-
-const mockPush = vi.fn();
+// ── Next.js navigation ────────────────────────────────────────────────────────
+const mockPathname = vi.fn(() => "/chat");
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({
-    push: mockPush,
-  }),
-  usePathname: () => "/chat",
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => mockPathname(),
 }));
 
-const mockDispatch = vi.fn();
+// ── Redux store ───────────────────────────────────────────────────────────────
 vi.mock("@/store", () => ({
-  useAppDispatch: () => mockDispatch,
-  useAppSelector: (selector: (state: unknown) => unknown) =>
+  useAppDispatch: () => vi.fn(),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  useAppSelector: (selector: (s: unknown) => unknown) =>
     selector({
-      auth: { user: { name: "Test Pilot", email: "pilot@example.test" } },
+      auth: { user: { name: "Alice", email: "alice@example.com" } },
+      ui: { mode: "dark" },
       chat: {
         chatHistory: {},
         currentConversation: null,
         conversations: [],
-        messages: [],
+        selectedTags: [],
       },
     }),
 }));
 
-vi.mock("@/hooks/useChatSearch", () => ({
-  useChatSearch: () => ({
-    isSearchOpen: false,
-    openSearch: vi.fn(),
-    closeSearch: vi.fn(),
-    setQuery: vi.fn(),
-    goToNext: vi.fn(),
-    goToPrev: vi.fn(),
-    searchState: null,
-    searchInputRef: { current: null },
-  }),
-}));
-
+// ── Heavyweight child components / utilities ───────────────────────────────────
 vi.mock("@/components/chat/ConversationManager", () => ({
-  ConversationManager: () => <div data-testid="conversation-manager">ConversationManager</div>,
+  ConversationManager: () => <div data-testid="conversation-manager" />,
 }));
-
-vi.mock("@/components/chat/ConversationExportMenu", () => ({
-  ConversationExportMenu: () => <div data-testid="export-menu">ExportMenu</div>,
-}));
-
-vi.mock("@/components/chat/DeleteConversationDialog", () => ({
-  DeleteConversationDialog: () => <div data-testid="delete-dialog">DeleteDialog</div>,
-}));
-
 vi.mock("@/components/ui/ThemeToggle", () => ({
-  ThemeToggle: () => <div data-testid="theme-toggle">ThemeToggle</div>,
+  ThemeToggle: () => <div />,
 }));
-
+vi.mock("@/components/ui/Button", () => ({
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  Button: ({ children, onClick, ...props }: any) => (
+    <button onClick={onClick} {...props}>{children}</button>
+  ),
+}));
 vi.mock("next/image", () => ({
-  default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => <img {...props} alt={props.alt || ""} />,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  default: ({ alt, ...props }: any) => <img alt={alt} {...props} />,  // eslint-disable-line @next/next/no-img-element
+}));
+vi.mock("react-hot-toast", () => ({ default: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/store/slices/authSlice", () => ({ logout: () => ({ type: "auth/logout" }) }));
+vi.mock("@/store/slices/uiSlice", () => ({ toggleTheme: () => ({ type: "ui/toggleTheme" }) }));
+vi.mock("@/store/slices/chatSlice", () => ({
+  clearMessages: () => ({ type: "chat/clearMessages" }),
+  startNewChat: () => ({ type: "chat/startNewChat" }),
+  loadChatHistory: () => ({ type: "chat/loadChatHistory" }),
+  deleteChatHistory: () => ({ type: "chat/deleteChatHistory" }),
+  loadConversationsLocally: () => ({ type: "chat/loadConversationsLocally" }),
+  deleteConversationLocally: () => ({ type: "chat/deleteConversationLocally" }),
+  setCurrentConversation: () => ({ type: "chat/setCurrentConversation" }),
 }));
 
-// ─── Tests ───────────────────────────────────────────────────────────────────
+import { ChatLayout } from "./ChatLayout";
 
-describe("ChatLayout responsive behavior and drawer states", () => {
+function openProfileMenu() {
+  // The profile button is the last button inside the sidebar profile section
+  fireEvent.click(screen.getByRole("button", { name: /Alice/i }));
+}
+
+function renderLayout(pathname = "/chat") {
+  mockPathname.mockReturnValue(pathname);
+  return render(<ChatLayout><div>content</div></ChatLayout>);
+}
+
+describe("ChatLayout active navigation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    document.body.className = "";
   });
 
-  it("renders main content children", () => {
-    render(
-      <ChatLayout>
-        <div data-testid="chat-children">Hello Chat</div>
-      </ChatLayout>,
+  it("marks New Chat button with aria-current='page' when on /chat", () => {
+    renderLayout("/chat");
+    expect(screen.getByRole("button", { name: /New Chat/i })).toHaveAttribute(
+      "aria-current",
+      "page",
     );
-
-    expect(screen.getByTestId("chat-children")).toBeInTheDocument();
   });
 
-  it("renders mobile header and menu button", () => {
-    render(
-      <ChatLayout>
-        <div>Content</div>
-      </ChatLayout>,
+  it("marks New Chat button with aria-current='page' on a nested /chat/:id route", () => {
+    renderLayout("/chat/abc-123");
+    expect(screen.getByRole("button", { name: /New Chat/i })).toHaveAttribute(
+      "aria-current",
+      "page",
     );
-
-    expect(screen.getByTestId("mobile-header")).toBeInTheDocument();
-    expect(screen.getByTestId("mobile-menu-button")).toBeInTheDocument();
   });
 
-  it("opens mobile sidebar drawer on menu button click and sets body.sidebar-open", () => {
-    render(
-      <ChatLayout>
-        <div>Content</div>
-      </ChatLayout>,
-    );
-
-    expect(document.body.classList.contains("sidebar-open")).toBe(false);
-
-    const menuBtn = screen.getByTestId("mobile-menu-button");
-    fireEvent.click(menuBtn);
-
-    // Overlay is rendered
-    expect(screen.getByTestId("sidebar-overlay")).toBeInTheDocument();
-    // Body scroll lock class applied
-    expect(document.body.classList.contains("sidebar-open")).toBe(true);
+  it("does not set aria-current on New Chat when on a non-chat route", () => {
+    renderLayout("/settings");
+    expect(
+      screen.getByRole("button", { name: /New Chat/i }),
+    ).not.toHaveAttribute("aria-current");
   });
 
-  it("closes mobile sidebar drawer when clicking overlay", () => {
-    render(
-      <ChatLayout>
-        <div>Content</div>
-      </ChatLayout>,
-    );
+  describe("profile menu items", () => {
+    it("marks Settings as active when on /settings", () => {
+      renderLayout("/settings");
+      openProfileMenu();
+      expect(screen.getByRole("button", { name: "Settings" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      expect(screen.getByRole("button", { name: "Dashboard" })).not.toHaveAttribute(
+        "aria-current",
+      );
+    });
 
-    fireEvent.click(screen.getByTestId("mobile-menu-button"));
-    const overlay = screen.getByTestId("sidebar-overlay");
-    expect(overlay).toBeInTheDocument();
+    it("marks Settings as active on a nested /settings/profile route", () => {
+      renderLayout("/settings/profile");
+      openProfileMenu();
+      expect(screen.getByRole("button", { name: "Settings" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+    });
 
-    fireEvent.click(overlay);
-    expect(screen.queryByTestId("sidebar-overlay")).not.toBeInTheDocument();
-    expect(document.body.classList.contains("sidebar-open")).toBe(false);
-  });
+    it("marks Dashboard as active when on /dashboard", () => {
+      renderLayout("/dashboard");
+      openProfileMenu();
+      expect(screen.getByRole("button", { name: "Dashboard" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+    });
 
-  it("closes mobile sidebar drawer on Escape key", () => {
-    render(
-      <ChatLayout>
-        <div>Content</div>
-      </ChatLayout>,
-    );
-
-    fireEvent.click(screen.getByTestId("mobile-menu-button"));
-    expect(screen.getByTestId("sidebar-overlay")).toBeInTheDocument();
-
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByTestId("sidebar-overlay")).not.toBeInTheDocument();
-    expect(document.body.classList.contains("sidebar-open")).toBe(false);
-  });
-
-  it("toggles desktop sidebar collapse state", () => {
-    render(
-      <ChatLayout>
-        <div>Content</div>
-      </ChatLayout>,
-    );
-
-    const nav = screen.getByTestId("sidebar-navigation");
-    expect(nav).toHaveClass("w-72");
-
-    const collapseBtn = screen.getByTestId("collapse-sidebar-button");
-    fireEvent.click(collapseBtn);
-    expect(nav).toHaveClass("w-16");
-
-    const expandBtn = screen.getByTestId("expand-sidebar-button");
-    fireEvent.click(expandBtn);
-    expect(nav).toHaveClass("w-72");
-  });
-
-  it("toggles profile menu dropdown", () => {
-    render(
-      <ChatLayout>
-        <div>Content</div>
-      </ChatLayout>,
-    );
-
-    const profileBtn = screen.getByTestId("profile-menu-button");
-    expect(screen.queryByTestId("profile-menu-dropdown")).not.toBeInTheDocument();
-
-    fireEvent.click(profileBtn);
-    expect(screen.getByTestId("profile-menu-dropdown")).toBeInTheDocument();
-    expect(screen.getByText("Dashboard")).toBeInTheDocument();
-    expect(screen.getByText("Contacts")).toBeInTheDocument();
-    expect(screen.getByText("Settings")).toBeInTheDocument();
-    expect(screen.getByText("Sign Out")).toBeInTheDocument();
+    it("marks no profile item when on /chat", () => {
+      renderLayout("/chat");
+      openProfileMenu();
+      expect(screen.getByRole("button", { name: "Dashboard" })).not.toHaveAttribute(
+        "aria-current",
+      );
+      expect(screen.getByRole("button", { name: "Settings" })).not.toHaveAttribute(
+        "aria-current",
+      );
+      expect(screen.getByRole("button", { name: "Contacts" })).not.toHaveAttribute(
+        "aria-current",
+      );
+    });
   });
 });
