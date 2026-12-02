@@ -30,7 +30,7 @@ Environment variables beginning with `NEXT_PUBLIC_` are browser-visible configur
 ## Error Handling And User Messages
 
 - Axios HTTP failures normally reject with an Axios error; the client does not normalize every backend error body into `ApiError`. `ApiError.status` is a number, not a closed set of application error codes. The backend error envelope beyond that type is not specified here.
-- A 401 on an `ApiService` request triggers one queued refresh attempt and then retries the original request once. If refresh fails, local auth is cleared and the browser is sent to `/auth/login`. The auth UI may show the rejected thunk/error message.
+- A 401 on an `ApiService` request triggers one queued refresh attempt and then retries the original request once. If refresh fails, local auth is cleared and the browser is sent to `/auth/login?next=<safe-current-path>`. The client preserves only same-origin application paths and never echoes the raw backend login error in the auth UI.
 - Requests may include `X-Correlation-ID`. This is a safe diagnostic identifier, not authentication or a payload field. The backend MAY echo `X-Correlation-ID` or `X-Request-ID` in the response. The client keeps the value in structured diagnostic details and logs only status, method/code, and correlation metadata; prompts, tokens, private keys, wallet secrets, and response payloads are excluded. Backend log correlation support is not currently guaranteed by this contract.
 - The retry interceptor retries eligible network failures and the configured 408, 429, and 5xx statuses, subject to method safety; 503 is retried for any method. It exposes retry state to the UI. This is transport retry behavior, not an application error envelope.
 - **Notification History**: Transient toasts and asynchronous transaction/agent event notices are archived in client-side state (`uiSlice.notifications`) with explicit read and clear controls (#318). Only non-sensitive metadata (outcome status, timestamp, transaction hash, category, message, and target route link such as `/transactions` or `/chat`) is persisted. The history is bounded to 20 items and is strictly user-scoped; all stored notifications are cleared on logout (`clearUserScopedStorage`).
@@ -77,6 +77,14 @@ This means:
 Client-side Zod field validation (format, length, strength) is unaffected and continues to show targeted field-level messages because those checks fire before a network call is made — they reveal nothing about account state.
 
 The backend SHOULD return the same HTTP status (401 for login failures, 409 for duplicate email) and MAY include a descriptive `message` in the response body.  That body message is intentionally discarded by the client.  Do not add UI code that reads `error.response.data.message` for login or registration errors.
+
+Successful login or reauthentication may restore the protected destination supplied by `?next=` only when it is a same-origin application path (single-leading-slash, no protocol-relative or backslash form). Failed reauthentication keeps the current password form state; the password is cleared only on cancellation or successful completion.
+
+## Trustline Removal And Hidden Assets
+
+Trustline removal remains a backend-mutating operation. The client must display the exact asset code and issuer and warn that removal can stop future receipt before sending `removeAccountTrustline`. It must report the actual success or failure result after confirmation and must not claim success beforehand. No backend contract change is required.
+
+Hidden wallet assets are a client-only presentation preference stored in `localStorage` under `hidden-wallet-assets`. Hiding an asset does not remove or alter its trustline or balance. The trustline/asset management surface remains available to show it again.
 
 ## Agent Endpoints
 
