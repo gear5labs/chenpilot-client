@@ -486,8 +486,8 @@ export class ApiService {
    * Verify current credentials without changing the active session token.
    */
   async reauthenticate(email: string, password: string): Promise<void> {
-    const response = await axios.post<LoginResponse>(
-      this.api.getUri({ url: "/auth/login" }),
+    const response = await this.api.post<LoginResponse>(
+      "/auth/login",
       { email, password },
       { headers: { "Content-Type": "application/json" } },
     );
@@ -598,17 +598,12 @@ export class ApiService {
   }
 
   async revokeOtherSessions(): Promise<{ currentSessionRevoked: boolean }> {
-    const token = this.token;
-    const response = await axios.post<
+    const response = await this.api.post<
       ApiResponse<{ currentSessionRevoked?: boolean }> | { currentSessionRevoked?: boolean }
     >(
-      `${this.api.defaults.baseURL}/auth/sessions/revoke-others`,
+      "/auth/sessions/revoke-others",
       {},
       {
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
         withCredentials: true,
       },
     );
