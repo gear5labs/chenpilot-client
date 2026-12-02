@@ -1,4 +1,5 @@
 import axios, { AxiosInstance, AxiosRequestConfig } from "axios";
+import { getSafeApplicationPath } from "@/utils/safeDestination";
 import {
   correlationIdForError,
   extractCorrelationId,
@@ -365,7 +366,9 @@ export class ApiService {
             this.clearToken();
 
             if (typeof window !== "undefined") {
-              window.location.href = "/auth/login";
+              const destination = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+              const next = getSafeApplicationPath(destination, "/chat");
+              window.location.href = `/auth/login?next=${encodeURIComponent(next)}`;
             }
           }
 
@@ -402,7 +405,9 @@ export class ApiService {
           }
 
           if (typeof window !== "undefined") {
-            window.location.href = "/auth/login";
+            const destination = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+            const next = getSafeApplicationPath(destination, "/chat");
+            window.location.href = `/auth/login?next=${encodeURIComponent(next)}`;
           }
 
           return Promise.reject(refreshError);
