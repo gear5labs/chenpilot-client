@@ -191,7 +191,7 @@ export const requestAccountFunding = async (
       }
     }
 
-    const statusCode = axios.isAxiosError(backendError)
+    const statusCode = isAxiosLike(backendError)
       ? backendError.response?.status
       : undefined;
 
@@ -1014,12 +1014,7 @@ export class ApiService {
         response.data,
       );
     } catch (error: unknown) {
-      // Try the alternative route used by older backend implementations
-      // only when the primary route is not found.
-      if (
-        !axios.isAxiosError(error) ||
-        error.response?.status !== 404
-      ) {
+      if (!isAxiosLike(error) || error.response?.status !== 404) {
         throw error;
       }
 
@@ -1172,7 +1167,7 @@ export class ApiService {
       );
     } catch (error: unknown) {
       if (
-        axios.isAxiosError(error) &&
+        isAxiosLike(error) &&
         error.response?.status === 404
       ) {
         return {
@@ -1203,7 +1198,7 @@ export class ApiService {
       );
     } catch (error: unknown) {
       if (
-        axios.isAxiosError(error) &&
+        isAxiosLike(error) &&
         error.response?.status === 404
       ) {
         return {
@@ -1235,7 +1230,7 @@ export class ApiService {
       );
     } catch (error: unknown) {
       if (
-        axios.isAxiosError(error) &&
+        isAxiosLike(error) &&
         error.response?.status === 404
       ) {
         return {
@@ -1265,7 +1260,7 @@ export class ApiService {
       );
     } catch (error: unknown) {
       if (
-        axios.isAxiosError(error) &&
+        isAxiosLike(error) &&
         error.response?.status === 404
       ) {
         return {
@@ -1279,8 +1274,6 @@ export class ApiService {
       throw error;
     }
   }
-
-  // Payment endpoints
 
   /**
    * Submit a payment to the backend. The backend is expected to create and
@@ -1767,7 +1760,7 @@ export class ApiService {
       return response.data;
     } catch (error: unknown) {
       if (
-        axios.isAxiosError(error) &&
+        isAxiosLike(error) &&
         error.response?.status === 404
       ) {
         return {
@@ -1793,7 +1786,7 @@ export class ApiService {
       return response.data;
     } catch (error: unknown) {
       if (
-        axios.isAxiosError(error) &&
+        isAxiosLike(error) &&
         error.response?.status === 404
       ) {
         return {
@@ -1819,7 +1812,7 @@ export class ApiService {
       return response.data;
     } catch (error: unknown) {
       if (
-        axios.isAxiosError(error) &&
+        isAxiosLike(error) &&
         error.response?.status === 404
       ) {
         return {
