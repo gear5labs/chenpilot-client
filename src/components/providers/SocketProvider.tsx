@@ -79,6 +79,9 @@ export function SocketProvider({
   // Derived from the single shared state, never tracked separately (#279).
   const isConnected = isSocketConnected(connectionState);
 
+  // Refs to hold handler references so they can be cleaned up.
+  const handleConnectRef = useRef<(() => void) | null>(null);
+  const handleDisconnectRef = useRef<(() => void) | null>(null);
   // The manager is a singleton, so a new config object on every render must not
   // tear down listeners registered by children. Only configKey/autoConnect
   // intentionally re-bind the provider (#541).
@@ -179,6 +182,22 @@ export function SocketProvider({
 
   const connect = useCallback(() => {
     if (socketManager) {
+      // Remove any stale handlers before reconnecting.
+      if (handleConnectRef.current) {
+        const sock = socketManager.getSocket();
+        if (sock) {
+          sock.off('connect', handleConnectRef.current);
+        }
+        handleConnectRef.current = null;
+      }
+      if (handleDisconnectRef.current) {
+        const sock = socketManager.getSocket();
+        if (sock) {
+          sock.off('disconnect', handleDisconnectRef.current);
+        }
+        handleDisconnectRef.current = null;
+      }
+
       const socketInstance = socketManager.connect();
       setSocket(socketInstance);
     }
@@ -190,6 +209,23 @@ export function SocketProvider({
     if (!socketManager) {
       return;
     }
+  }, [socketManager]);
+
+  const disconnect = useCallback(() => {
+    if (socketManager) {
+      // Remove handler refs before disconnecting.
+      const sock = socketManager.getSocket();
+      if (sock) {
+        if (handleConnectRef.current) {
+          sock.off('connect', handleConnectRef.current);
+        }
+        if (handleDisconnectRef.current) {
+          sock.off('disconnect', handleDisconnectRef.current);
+        }
+      }
+      handleConnectRef.current = null;
+      handleDisconnectRef.current = null;
+
 
     // Prevent concurrent manual reconnects or retries while already connecting/connected (#286).
     const currentState = connectionStateRef.current;
@@ -270,11 +306,7 @@ export function SocketProvider({
     once,
   };
 
-  return (
-    <SocketContext.Provider value={value}>
-      {children}
-    </SocketContext.Provider>
-  );
+  return <SocketContext.Provider value={value}>{children}</SocketContext.Provider>;
 }
 
 /**
