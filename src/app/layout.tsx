@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Manrope } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers/Providers";
+import { RateLimitBanner } from "@/components/ui/RateLimitBanner";
 import { OfflineServiceWorker } from "@/components/providers/OfflineServiceWorker";
 import { SkipLink } from "@/components/layout/SkipLink";
 import { LANGUAGE_INIT_SCRIPT } from "@/lib/i18n/languagePreference";
@@ -22,6 +23,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
+    <html lang="en" className={manrope.variable}>
+      <body className="font-sans antialiased bg-gray-50 dark:bg-gray-900">
+        <Providers>
+          <RateLimitBanner />
+          {children}
+        </Providers>
     // suppressHydrationWarning: LANGUAGE_INIT_SCRIPT sets lang/dir (#291) and THEME_INIT_SCRIPT
     // sets the theme class (#296) before React hydrates
     <html lang="en" dir="ltr" className={`${manrope.variable} h-full`} suppressHydrationWarning>

@@ -104,6 +104,14 @@ export interface LocalePreferences {
   number: string;
 }
 
+export interface UIState {
+  mode: 'light' | 'dark';
+  isRateLimited: boolean;
+}
+
+const initialState: UIState = {
+  mode: 'dark', // Default to dark mode
+  isRateLimited: false,
 export interface ThemeState {
   mode: "light" | "dark";
   language: "en" | "ar" | "es" | "fr";
@@ -289,6 +297,9 @@ export const uiSlice = createSlice({
     },
     toggleNotificationHistory: (state) => {
       state.notificationHistoryOpen = !state.notificationHistoryOpen;
+    },
+    setRateLimited: (state, action: PayloadAction<boolean>) => {
+      state.isRateLimited = action.payload;
     },
   },
   extraReducers: (builder) => {

@@ -31,6 +31,24 @@ export function Providers({ children }: ProvidersProps) {
     // Initialize UI state (theme, language, etc.)
     store.dispatch(initializeUI());
 
+    // Global API event listeners
+    const handleRateLimit = () => {
+      store.dispatch(setRateLimited(true));
+    };
+    
+    const handleSuccess = () => {
+      // Auto-clear rate limit on successful request? 
+      // Or maybe let the user dismiss it.
+      // For now, let's keep it until manual dismissal or timeout.
+    };
+
+    window.addEventListener('api-rate-limit' as any, handleRateLimit);
+    window.addEventListener('api-success' as any, handleSuccess);
+
+    return () => {
+      window.removeEventListener('api-rate-limit' as any, handleRateLimit);
+      window.removeEventListener('api-success' as any, handleSuccess);
+    };
     return listenForAuthStorageChanges(
       window,
       () => store.dispatch(clearAuth()),
