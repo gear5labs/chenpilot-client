@@ -2,12 +2,14 @@
 
 import React, { useState, useEffect } from 'react';
 import { ChatLayout } from './ChatLayout';
+import type { BreadcrumbItem } from './Breadcrumbs';
 
 interface ClientOnlyChatLayoutProps {
   children: React.ReactNode;
+  breadcrumbs?: BreadcrumbItem[];
 }
 
-export function ClientOnlyChatLayout({ children }: ClientOnlyChatLayoutProps) {
+export function ClientOnlyChatLayout({ children, breadcrumbs }: ClientOnlyChatLayoutProps) {
   const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
@@ -21,9 +23,14 @@ export function ClientOnlyChatLayout({ children }: ClientOnlyChatLayoutProps) {
           <div className="flex-1 overflow-hidden flex flex-col">
             <div className="flex-1 overflow-y-auto">
               <div className="h-full flex flex-col items-center justify-center p-8">
-                <div className="text-center">
+                <main
+                  id="main-content"
+                  tabIndex={-1}
+                  aria-label="Main content"
+                  className="text-center"
+                >
                   <p className="text-gray-300">Loading...</p>
-                </div>
+                </main>
               </div>
             </div>
           </div>
@@ -32,5 +39,5 @@ export function ClientOnlyChatLayout({ children }: ClientOnlyChatLayoutProps) {
     );
   }
 
-  return <ChatLayout>{children}</ChatLayout>;
+  return <ChatLayout breadcrumbs={breadcrumbs}>{children}</ChatLayout>;
 }
