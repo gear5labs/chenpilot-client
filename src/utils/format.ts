@@ -23,6 +23,76 @@ function resolveFormatLocale(
 export const PAYMENT_DRAFTS_STORAGE_KEY = "chenpilot_payment_drafts_v1";
 
 /**
+ * A single unsent payment draft. `memo` and `memoType` describe the optional
+ * on-chain memo; `purpose` is the private record label that never leaves the
+ * device and is never submitted with the payment.
+ */
+export interface PaymentDraft {
+  recipient: string;
+  amount: string;
+  tokenType: string;
+  memo?: string;
+  memoType?: string;
+  purpose?: string;
+  updatedAt: number;
+}
+
+export type PaymentDraftMap = Record<string, PaymentDraft>;
+
+function isPaymentDraft(value: unknown): value is PaymentDraft {
+  return typeof value === 'object' && value !== null && typeof (value as PaymentDraft).recipient === 'string';
+}
+
+export function readPaymentDrafts(): PaymentDraftMap {
+  if (typeof window === 'undefined') return {};
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(PAYMENT_DRAFTS_STORAGE_KEY) ?? '{}');
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
+    const drafts: PaymentDraftMap = {};
+    for (const [id, entry] of Object.entries(parsed as Record<string, unknown>)) {
+      if (isPaymentDraft(entry)) drafts[id] = entry;
+    }
+    return drafts;
+  } catch {
+    return {};
+  }
+}
+
+export function getPaymentDraft(id: string): PaymentDraft | null {
+  return readPaymentDrafts()[id] ?? null;
+}
+
+export function setPaymentDraft(
+  id: string,
+  draft: Omit<PaymentDraft, 'updatedAt'> & { updatedAt?: number },
+  updatedAt: number = Date.now(),
+): void {
+  if (typeof window === 'undefined') return;
+  const drafts = readPaymentDrafts();
+  drafts[id] = { ...draft, updatedAt };
+  try {
+    localStorage.setItem(PAYMENT_DRAFTS_STORAGE_KEY, JSON.stringify(drafts));
+  } catch {
+    // Ignore storage write failures; the in-memory form state still works.
+  }
+}
+
+export function clearPaymentDraft(id: string): void {
+  if (typeof window === 'undefined') return;
+  const drafts = readPaymentDrafts();
+  delete drafts[id];
+  try {
+    if (Object.keys(drafts).length > 0) {
+      localStorage.setItem(PAYMENT_DRAFTS_STORAGE_KEY, JSON.stringify(drafts));
+    } else {
+      localStorage.removeItem(PAYMENT_DRAFTS_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage write failures.
+  }
+}
+
+/**
  * Standard asset decimal precisions on Stellar and supported networks.
  */
 export const ASSET_PRECISION: Record<string, number> = {

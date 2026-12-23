@@ -1,10 +1,19 @@
 export interface TransactionAnnotation {
+  /** Private, client-only label describing why a payment was made. */
+  purpose: string;
   category: string;
   note: string;
   updatedAt: string;
 }
 
 const STORAGE_KEY = "transaction_private_annotations";
+const PURPOSE_MAX_LENGTH = 64;
+const CATEGORY_MAX_LENGTH = 32;
+const NOTE_MAX_LENGTH = 500;
+
+function normalize(value: string, maxLength: number): string {
+  return value.trim().slice(0, maxLength);
+}
 
 function readStorage(): Record<string, TransactionAnnotation> {
   if (typeof window === "undefined") return {};
@@ -31,19 +40,30 @@ export function readTransactionAnnotation(transactionHash: string): TransactionA
   return readStorage()[transactionHash] ?? null;
 }
 
+/**
+ * Persist a full private annotation for a transaction hash. `purpose` is
+ * optional so existing callers keep working; omitting it preserves a purpose
+ * that was captured earlier (for example at send time).
+ */
 export function saveTransactionAnnotation(
   transactionHash: string,
   category: string,
   note: string,
+  purpose?: string,
 ): TransactionAnnotation | null {
-  const normalizedCategory = category.trim().slice(0, 32);
-  const normalizedNote = note.trim().slice(0, 500);
-  if (!normalizedCategory && !normalizedNote) {
+  const existing = readStorage()[transactionHash];
+  const normalizedPurpose = normalize(purpose ?? existing?.purpose ?? "", PURPOSE_MAX_LENGTH);
+  const normalizedCategory = normalize(category, CATEGORY_MAX_LENGTH);
+  const normalizedNote = normalize(note, NOTE_MAX_LENGTH);
+
+  if (!normalizedPurpose && !normalizedCategory && !normalizedNote) {
     deleteTransactionAnnotation(transactionHash);
     return null;
   }
+
   const annotations = readStorage();
   const annotation = {
+    purpose: normalizedPurpose,
     category: normalizedCategory,
     note: normalizedNote,
     updatedAt: new Date().toISOString(),
@@ -51,6 +71,25 @@ export function saveTransactionAnnotation(
   annotations[transactionHash] = annotation;
   writeStorage(annotations);
   return annotation;
+}
+
+/**
+ * Attach (or clear) only the private purpose label for a transaction without
+ * touching a category or note the user may already have saved. Used right after
+ * a payment is confirmed so the purpose typed in the send flow follows the
+ * on-chain transaction hash.
+ */
+export function saveTransactionPurpose(
+  transactionHash: string,
+  purpose: string,
+): TransactionAnnotation | null {
+  const existing = readStorage()[transactionHash];
+  return saveTransactionAnnotation(
+    transactionHash,
+    existing?.category ?? "",
+    existing?.note ?? "",
+    purpose,
+  );
 }
 
 export function deleteTransactionAnnotation(transactionHash: string): void {
